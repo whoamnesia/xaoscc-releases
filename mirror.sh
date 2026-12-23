@@ -2,7 +2,7 @@
 # Publishes the releases of xaosControl on a web server of your own, a mirror, for
 # servers that cannot reach get.xaos.cc or GitHub (docs/adr/027-network.md).
 #
-# On the mirror server, to copy the newest release from get.xaos.cc and GitHub:
+# On the mirror server, to copy the newest release from get.xaos.cc:
 #     curl -fsSL https://get.xaos.cc/mirror.sh | sudo bash -s -- \
 #         --dir /var/www/mirror.example.ru/public --url https://mirror.example.ru
 # Run it again after each release, or from cron: it does nothing when the mirror is up
@@ -68,10 +68,9 @@ done
 command -v minisign >/dev/null || die "minisign is not installed (apt-get install minisign)"
 command -v curl >/dev/null || [[ -n "$DIST" ]] || die "curl is not installed"
 
-if [[ -n "$FROM" ]]; then
-  SITE_URL="$FROM"
-  RELEASES_URL="$FROM/releases"
-fi
+[[ -z "$FROM" ]] || SITE_URL="$FROM"
+sources=("$SITE_URL/releases")
+[[ -z "$FROM" ]] && sources+=("$RELEASES_URL")
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
@@ -104,24 +103,34 @@ fi
 KEYS=$(sed -n 's/^RELEASE_PUBKEYS="\(.*\)"$/\1/p' "$TMP/install.sh")
 [[ -n "$KEYS" ]] || die "the installer names no release keys"
 
+verify_archive() {
+  local key
+  for key in $KEYS; do
+    if minisign -Vm "$1" -P "$key" >/dev/null 2>&1; then
+      return 0
+    fi
+  done
+  return 1
+}
+
 mkdir -p "$TMP/rel"
 for arch in $ARCHES; do
   archive="xaoscc_${VERSION}_linux_${arch}.tar.gz"
   if [[ -n "$DIST" ]]; then
     cp "$DIST/$archive" "$DIST/$archive.minisig" "$TMP/rel/" || die "$DIST has no $archive with its signature"
-  else
-    get "$RELEASES_URL/$VERSION/$archive" "$TMP/rel/$archive" \
-      && get "$RELEASES_URL/$VERSION/$archive.minisig" "$TMP/rel/$archive.minisig" \
-      || die "$archive or its signature is not at $RELEASES_URL/$VERSION"
+    verify_archive "$TMP/rel/$archive" || die "the signature of $archive does not verify; nothing was published"
+    continue
   fi
   ok=no
-  for key in $KEYS; do
-    if minisign -Vm "$TMP/rel/$archive" -P "$key" >/dev/null 2>&1; then
+  for releases in "${sources[@]}"; do
+    if get "$releases/$VERSION/$archive" "$TMP/rel/$archive" \
+      && get "$releases/$VERSION/$archive.minisig" "$TMP/rel/$archive.minisig" \
+      && verify_archive "$TMP/rel/$archive"; then
       ok=yes
       break
     fi
   done
-  [[ $ok == yes ]] || die "the signature of $archive does not verify; nothing was published"
+  [[ $ok == yes ]] || die "cannot download and verify $archive; nothing was published"
 done
 
 # The copy of the installer on the mirror asks the mirror first.

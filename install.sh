@@ -10,19 +10,16 @@
 # On a server that runs aaPanel, --beside-aapanel installs the panel next to it: aaPanel
 # goes on serving the sites, and the panel moves them over when a person says so.
 set -euo pipefail
+# Ensure the service group can read the group-owned config and TLS files.
+umask 022
 
-# Where a release comes from. get.xaos.cc holds this installer and the number of the
-# latest version; the archives and their signatures are release assets of the public
-# repository on GitHub.
+# get.xaos.cc publishes the installer, version and signed archives. GitHub is a
+# fallback for the same archive and signature when the primary download fails.
 SITE_URL="https://get.xaos.cc"
 RELEASES_URL="https://github.com/whoamnesia/xaoscc-releases/releases/download"
-# minisign public keys that release archives may be signed with, separated by spaces; any
-# one of them is enough. The first is the owner's (key id 5357BA8306410571): its secret
-# half lives outside this repository and outside any server, and it signs the release
-# that takes another key out of this list. The second is the key Claude signs releases
-# with (key id DD6B33495157150E, docs/adr/025-release-keys.md). A downloaded archive
-# that none of these keys vouches for is not installed.
-RELEASE_PUBKEYS="RWRxBUEGg7pXUzp95Z1flPPOdPtt1cX9Kq7fc9rjF4nP+8KlBqJGb3gw RWQOFVdRSTNr3Z+m0WIuOipgB466AieHv9uC6Ka00h2arvd4nACbccxR"
+# Release public keys, separated by spaces. The 1.1.0 trust root is 5251F756E5AF97D9.
+# Older installations need an explicit key transition, see docs/adr/025-release-keys.md.
+RELEASE_PUBKEYS="RWTZl6/lVvdRUqiVwUSf3rW4FYOJOYpaPbtEswoyyYxjpGsYSzWyghgu"
 # Spare addresses of the releases, separated by spaces, for servers that cannot reach
 # get.xaos.cc or GitHub (docs/adr/027-network.md). A mirror is a plain web server with
 # latest.txt, CHANGELOG.md and releases/<version>/<archive> under one address. It is not
@@ -175,13 +172,14 @@ if [[ -z "$SRC" || ! -x "$SRC/xaosccd" ]]; then
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates minisign >/dev/null
   TMP=$(mktemp -d)
   trap 'rm -rf "$TMP"' EXIT
-  # fetch_release <site> <releases>: the newest release of one source, downloaded and
-  # checked. A source that stalls is given up on, so that the next one gets its turn.
-  fetch_release() {
-    local site="$1" releases="$2" key
+  read_version() {
+    local site="$1"
     version=$(curl -fsSL --connect-timeout 15 --max-time 60 "$site/latest.txt" | tr -d '[:space:]') || return 1
     [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { warn "$site/latest.txt does not hold a version"; return 1; }
     archive="xaoscc_${version}_linux_${ARCH}.tar.gz"
+  }
+  fetch_release() {
+    local releases="$1" key
     rm -f "$TMP/$archive" "$TMP/$archive.minisig"
     curl -fsSL --connect-timeout 15 --speed-limit 2048 --speed-time 45 -o "$TMP/$archive" "$releases/$version/$archive" \
       && curl -fsSL --connect-timeout 15 --max-time 60 -o "$TMP/$archive.minisig" "$releases/$version/$archive.minisig" \
@@ -194,21 +192,22 @@ if [[ -z "$SRC" || ! -x "$SRC/xaosccd" ]]; then
     warn "the signature of the release from $releases does not verify"
     return 2
   }
-  # get.xaos.cc keeps the archives on GitHub; every other source keeps them next to
-  # latest.txt, under releases/.
   got=no bad=no
   for site in $EXTRA_MIRRORS $SELF_URL "$SITE_URL" $MIRRORS; do
     site="${site%/}"
-    releases="$site/releases"
-    [[ "$site" == "$SITE_URL" ]] && releases="$RELEASES_URL"
-    rc=0
-    fetch_release "$site" "$releases" || rc=$?
-    if [[ $rc -eq 0 ]]; then
-      got=yes
-      [[ "$site" == "$SITE_URL" ]] || echo "The release comes from $site"
-      break
-    fi
-    [[ $rc -eq 2 ]] && bad=yes
+    read_version "$site" || continue
+    sources=("$site/releases")
+    [[ "$site" == "$SITE_URL" ]] && sources+=("$RELEASES_URL")
+    for releases in "${sources[@]}"; do
+      rc=0
+      fetch_release "$releases" || rc=$?
+      if [[ $rc -eq 0 ]]; then
+        got=yes
+        [[ "$site" == "$SITE_URL" ]] || echo "The release comes from $site"
+        break 2
+      fi
+      [[ $rc -eq 2 ]] && bad=yes
+    done
   done
   if [[ $got == no ]]; then
     [[ $bad == yes ]] && die "the release signature does not verify; nothing was installed"
