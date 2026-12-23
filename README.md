@@ -8,6 +8,10 @@
 curl -fsSL https://get.xaos.cc/install.sh | sudo bash -s -- --host <адрес> --email <почта> --allow <ваш IP>
 ```
 
+## Обновление с 1.1.0
+
+Сначала обновите главную панель в разделе «Настройки → Обновление». Затем в разделе «Серверы» откройте «Действия → Обновить панель» для нужного сервера. Для каждой установки введите новый код 2FA владельца главной панели.
+
 ## Обновление с 1.0.6
 
 Перед обновлением сделайте резервную копию панели, конфигурации и ключей. Ключ подписи изменился. Один раз установите [переходный агент](https://get.xaos.cc/) через root-терминал сервера. Скрипт предназначен для официальной 1.0.6. Если minisign отсутствует, скрипт установит его через APT. Сверьте SHA-256 скрипта по независимому каналу до запуска.
@@ -31,7 +35,7 @@ curl -fsSL https://get.xaos.cc/install.sh | sudo bash -s -- --host <адрес> 
 Каждый архив подписан ключом [minisign](https://jedisct1.github.io/minisign/). Установщик проверяет подпись сам и ничего не ставит, если она не сходится. С 1.1.0 используется новый ключ `5251F756E5AF97D9`.
 
 ```sh
-minisign -Vm xaoscc_v1.1.0_linux_amd64.tar.gz -P RWTZl6/lVvdRUqiVwUSf3rW4FYOJOYpaPbtEswoyyYxjpGsYSzWyghgu
+minisign -Vm xaoscc_v1.1.1_linux_amd64.tar.gz -P RWTZl6/lVvdRUqiVwUSf3rW4FYOJOYpaPbtEswoyyYxjpGsYSzWyghgu
 ```
 
 ### Архивные выпуски
