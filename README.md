@@ -8,7 +8,9 @@
 curl -fsSL https://get.xaos.cc/install.sh | sudo bash -s -- --host <адрес> --email <почта> --allow <ваш IP>
 ```
 
-## Обновление с 1.1.0 и 1.1.1
+## Обновление с 1.1.x и 1.2.x
+
+Сначала сохраните копии панели, сайтов и баз данных. Дождитесь завершения активных задач. Версии 1.1.2, 1.2.0 и 1.2.1 можно обновить сразу до 2.0.0.
 
 Сначала обновите главную панель в разделе «Настройки → Обновление». Затем в разделе «Серверы» откройте «Действия → Обновить панель» для нужного сервера. Для каждой установки введите новый код 2FA владельца главной панели.
 
@@ -37,7 +39,7 @@ curl -fsSL https://get.xaos.cc/install.sh | sudo bash -s -- --host <адрес> 
 Каждый архив подписан ключом [minisign](https://jedisct1.github.io/minisign/). Установщик проверяет подпись сам и ничего не ставит, если она не сходится. С 1.1.0 используется новый ключ `5251F756E5AF97D9`.
 
 ```sh
-minisign -Vm xaoscc_v1.1.2_linux_amd64.tar.gz -P RWTZl6/lVvdRUqiVwUSf3rW4FYOJOYpaPbtEswoyyYxjpGsYSzWyghgu
+minisign -Vm xaoscc_v2.0.0_linux_amd64.tar.gz -P RWTZl6/lVvdRUqiVwUSf3rW4FYOJOYpaPbtEswoyyYxjpGsYSzWyghgu
 ```
 
 ### Архивные выпуски
